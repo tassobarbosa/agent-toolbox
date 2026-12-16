@@ -1,0 +1,23 @@
+// Template for test/utils/Mock{{Name}}.h
+// {{Name}} = interface name with a single leading "I" stripped (IStorage -> MockStorage).
+// Mock EVERY virtual method so the class is concrete and reusable by other test files.
+// No logic in mocks. If a stateful double is needed, write Fake{{Name}}.h instead.
+
+#pragma once
+
+#include "{{InterfaceHeader}}"
+
+#include <gmock/gmock.h>
+
+namespace {{Namespace}} {
+
+class Mock{{Name}} : public {{InterfaceName}} {
+public:
+    // MOCK_METHOD(ReturnType, Name, (Args...), (qualifiers...));
+    // Qualifier order: const, noexcept, override.
+    // Wrap types containing commas in extra parentheses: (std::map<int, int>).
+    MOCK_METHOD({{ReturnType}}, {{Method}}, ({{ArgTypes}}), (override));
+    MOCK_METHOD({{ReturnType}}, {{ConstMethod}}, ({{ArgTypes}}), (const, override));
+};
+
+} // namespace {{Namespace}}

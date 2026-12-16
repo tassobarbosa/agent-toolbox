@@ -1,0 +1,112 @@
+// Template for test/<SubPath>/{{ClassName}}Test.cpp
+// Replace every {{Placeholder}}; delete sections that do not apply; delete this header.
+//
+// Include order: class under test, gtest/gmock, mocks/helpers, standard library.
+// AAA: arrange / act / assert blocks are separated by ONE blank line, with no section
+// comments. Shared arrange lives in the fixture; test-specific arrange stays in the test.
+// Exactly one act per test; the act is a single identifiable statement.
+
+#include "{{ClassHeader}}"
+
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
+#include "Mock{{Dependency}}.h"
+
+#include <optional>
+#include <stdexcept>
+
+namespace {{Namespace}} {
+namespace {
+
+using ::testing::_;
+using ::testing::Eq;
+using ::testing::NiceMock;
+using ::testing::Return;
+// Add only the matchers/actions actually used.
+
+// Named constants derived from the class contract, not from its implementation.
+constexpr int kCapacity = 3;
+
+// Custom matchers used by more than one test in this file.
+// MATCHER_P(ItemWithId, id, "") { return arg.id == id; }
+
+class {{ClassName}}Test : public ::testing::Test {
+protected:
+    // Mocks are declared before the SUT so they outlive it.
+    NiceMock<Mock{{Dependency}}> mock{{Dependency}}_;
+    {{ClassName}} sut_{mock{{Dependency}}_, kCapacity};
+
+    // Plumbing defaults the SUT needs but no test verifies.
+    void SetUp() override {
+        ON_CALL(mock{{Dependency}}_, {{DefaultMethod}}).WillByDefault(Return(true));
+    }
+
+    // Builders keep test bodies minimal.
+    // static Item MakeItem(ItemId id) { return Item{id, "name", 1}; }
+};
+
+// --- {{Method}} ---------------------------------------------------------------
+
+TEST_F({{ClassName}}Test, {{Method}}{{Condition}}{{Expectation}}) {
+    const auto input = /* minimal input from the contract */;
+
+    const auto result = sut_.{{Method}}(input);
+
+    EXPECT_THAT(result, Eq(/* expected from the contract */));
+}
+
+TEST_F({{ClassName}}Test, {{Method}}When{{ErrorCondition}}Throws{{ExceptionType}}) {
+
+    EXPECT_THROW(sut_.{{Method}}(/* invalid input */), {{ExceptionType}});
+}
+
+TEST_F({{ClassName}}Test, {{Method}}When{{ErrorCondition}}Leaves{{State}}Unchanged) {
+    const auto before = sut_.{{Getter}}();
+
+    EXPECT_ANY_THROW(sut_.{{Method}}(/* invalid input */));
+
+    EXPECT_EQ(before, sut_.{{Getter}}());
+}
+
+TEST_F({{ClassName}}Test, {{Method}}With{{Input}}Calls{{Dependency}}{{DependencyMethod}}Once) {
+    EXPECT_CALL(mock{{Dependency}}_, {{DependencyMethod}}(Eq(/* expected arg */))).Times(1);
+
+    sut_.{{Method}}(/* input */);
+}
+
+TEST_F({{ClassName}}Test, {{Method}}When{{Dependency}}FailsPropagatesError) {
+    ON_CALL(mock{{Dependency}}_, {{DependencyMethod}}).WillByDefault(Return(false));
+
+    const auto result = sut_.{{Method}}(/* input */);
+
+    EXPECT_FALSE(result);
+}
+
+// --- Parameterised: {{Topic}} ---------------------------------------------------
+// Use when the same behaviour must hold for a set of inputs (boundaries, table of cases).
+
+struct {{Topic}}Case {
+    int input;
+    int expected;
+};
+
+class {{ClassName}}{{Topic}}ParamTest : public {{ClassName}}Test,
+                                        public ::testing::WithParamInterface<{{Topic}}Case> {};
+
+TEST_P({{ClassName}}{{Topic}}ParamTest, {{Method}}Returns{{Expectation}}) {
+    const auto& [input, expected] = GetParam();
+
+    const auto result = sut_.{{Method}}(input);
+
+    EXPECT_EQ(expected, result);
+}
+
+INSTANTIATE_TEST_SUITE_P({{DataSetName}}, {{ClassName}}{{Topic}}ParamTest,
+                         ::testing::Values({{Topic}}Case{0, 0}, {{Topic}}Case{1, 1},
+                                           {{Topic}}Case{kCapacity, kCapacity}));
+
+// Remove the anonymous-namespace wrapper if the project's existing tests do not use it;
+// otherwise keep it so helpers do not leak across translation units.
+} // namespace
+} // namespace {{Namespace}}
