@@ -1,28 +1,49 @@
 # Corner-case checklist
 
 Walk this list for **every public method**. For each item either write a test or note
-`n/a` in the plan. The categories are keyed by parameter type, return type, and class role.
+`n/a: <reason>` in the plan. The categories are keyed by parameter type, return type, and
+class role.
+
+Derive every input set from the contract in two passes:
+
+- **Partition**: split each parameter's domain into equivalence classes (each valid range,
+  each distinct kind of invalid input) and take one representative per class, a typical
+  mid-range value included. Limits alone are not input diversity.
+- **Boundary**: at every edge between two classes test both neighbours, the last accepted
+  value and the first rejected one. A limit probed from one side only is not covered.
+
+Inputs that share one expectation become rows of a single `TEST_P` table.
 
 ## Any method
 
 - Called on a freshly constructed object (default state).
 - Called twice in a row (idempotency or accumulation — which one is the contract?).
-- Called after a failed call (object still usable? state unchanged?).
+- Called after a failed call: state matches the documented guarantee (strong → unchanged,
+  basic → still usable).
 - Called on a `const` object when the method is `const` (compiles & same result).
-- Called after move-construction/move-assignment of the SUT if the class is movable
-  (moved-to object behaves; moved-from object is at least destructible).
+- Two preconditions violated at once: which error is reported, when the contract ranks them.
+- Inverse pairs (add/remove, push/pop, encode/decode) restore the starting observable state.
 
 ## Integers / sizes / indices
 
-- `0`, `1`, `max - 1`, `max`, `max + 1` for any capacity/limit.
+- `min - 1`, `min`, `min + 1` and `max - 1`, `max`, `max + 1` for every documented limit;
+  `0` and `1` for counts and capacities.
 - Negative values when the type is signed but the domain is non-negative.
-- `std::numeric_limits<T>::max()` / `min()` for arithmetic that could overflow.
+- `std::numeric_limits<T>::max()` / `min()` wherever arithmetic could overflow: sums,
+  products, and counters accumulated across calls; unsigned wrap below `0`; narrowing
+  conversions (`size_t` → `int`).
 - Index exactly at `size()` and at `size() - 1`.
 
 ## Floating point
 
 - `0.0`, `-0.0`, very small (`1e-300`), very large, `NaN`, `±infinity`.
-- Results compared with `EXPECT_DOUBLE_EQ` / `EXPECT_NEAR`, never `EXPECT_EQ`.
+
+## Enums / flags / bool
+
+- Every enumerator, plus a value outside them (`static_cast<E>(last + 1)`) when the method
+  switches on it.
+- Bit flags: none, each alone, all, and any contradictory pair.
+- Each `bool` parameter in both states.
 
 ## Strings / string_view
 
@@ -33,7 +54,7 @@ Walk this list for **every public method**. For each item either write a test or
 - Embedded `'\0'` if the method could stop at a terminator.
 - Very long string (e.g. 10 000 chars) only if length is part of the contract.
 
-## Containers / ranges / spans
+## Containers / ranges / spans / buffers
 
 - Empty.
 - Exactly one element.
@@ -41,6 +62,8 @@ Walk this list for **every public method**. For each item either write a test or
 - Already sorted / reverse sorted / all-equal when ordering matters.
 - Input aliasing output (same container passed as source and destination) if the signature
   allows it.
+- Pointer + length buffers: (`nullptr`, 0), (valid pointer, 0), (`nullptr`, n > 0); a length
+  exactly at, and one past, the destination's capacity.
 
 ## Pointers / references / optional / expected
 
@@ -62,6 +85,11 @@ Walk this list for **every public method**. For each item either write a test or
 - Dependency is called exactly once when the contract says "exactly once".
 - Order of calls across two dependencies when order is specified (`InSequence`).
 
+## Time / durations (through an injected clock)
+
+- Zero and negative durations or timeouts.
+- One tick before the deadline, exactly at it, one tick after.
+
 ## State machines / lifecycle
 
 - Every valid transition from every state.
@@ -73,8 +101,10 @@ Walk this list for **every public method**. For each item either write a test or
 
 - Each `throw` site in the implementation has a test that reaches it.
 - Exception type is the most specific one documented.
-- State after the exception matches the guarantee (basic/strong/nothrow).
 - `noexcept` methods are never tested with `EXPECT_THROW`.
+- Termination (`abort`, `std::terminate`, a contract `assert`) is tested with `EXPECT_DEATH`
+  in a `<ClassName>DeathTest` suite only when termination is the documented contract; keep
+  these few, each one forks. Undefined behaviour on a violated precondition is `n/a`.
 
 ## Concurrency (only if the class claims thread safety)
 
@@ -85,4 +115,5 @@ Walk this list for **every public method**. For each item either write a test or
 
 - Object owning a dependency via `unique_ptr`: destruction releases it (observable through a
   mock destructor hook only if the project already has one; otherwise `n/a`).
-- Copy/move semantics: copies are independent; moved-from object is valid-but-unspecified.
+- Copy/move semantics, when the class is copyable/movable: copies are independent; the
+  moved-to object behaves as the source did; the moved-from object is at least destructible.

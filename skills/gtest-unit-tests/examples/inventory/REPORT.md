@@ -27,14 +27,19 @@
 | Load: found → returned and added; missing → nullopt, count unchanged | covered |
 | Load: when full and found throws `CapacityExceeded` | covered |
 | IsFull: boundary at capacity and capacity−1 for 1/2/64 | covered (param) |
-| Load: when full, item found, throws — is the item lost or is storage unchanged? | untestable: contract not documented; behaviour is "throws before mutation" by evidence, flagged for the owner |
-| Thread safety | n/a — class makes no thread-safety claim |
+| Thread safety | n/a: class makes no thread-safety claim |
 
 ## Build / run
 
 - `cmake --build build --target InventoryTest`: OK, 0 warnings
 - `ctest -R Inventory`: 42 passed, 0 failed
 - `InventoryTest --gtest_shuffle --gtest_repeat=3`: 3/3 passed
+
+## Ambiguities
+
+- Load when full and the item is found: it throws, but is the item lost or is storage
+  unchanged? The contract does not say; behaviour is "throws before mutation" by evidence,
+  flagged for the owner.
 
 ## Suspected bugs
 
@@ -43,4 +48,4 @@ None.
 ## Suggestions (not applied)
 
 - `Inventory::Load` documents "throws when full" but not whether `Find` on the partially
-  loaded id is affected; documenting the strong guarantee would let the flagged row be tested.
+  loaded id is affected; documenting the strong guarantee would let the ambiguity be tested.

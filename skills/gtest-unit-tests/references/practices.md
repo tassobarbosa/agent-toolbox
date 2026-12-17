@@ -29,6 +29,8 @@ before approving the file. Items are grouped; each is a yes/no check.
 - [ ] Common arrange goes in the fixture (`SetUp` or member initialisers); test-specific
       arrange stays in the test so it is visible where it matters.
 - [ ] The act line is identifiable at a glance (`const auto result = sut_.Method(...)`).
+- [ ] Sections fuse in two shapes only: `EXPECT_THROW(<act>, Type)` is act and assert in one
+      statement, and an interaction test sets its `EXPECT_CALL` in arrange and ends on the act.
 - [ ] No logic (loops, branches) in the test body. If a loop is needed, it is a sign for a
       parameterised test.
 
@@ -41,8 +43,8 @@ before approving the file. Items are grouped; each is a yes/no check.
       `EXPECT_THAT(v, ElementsAre(...))` over index-by-index; `EXPECT_THROW(expr, Type)` over
       try/catch; `EXPECT_DOUBLE_EQ` / `EXPECT_NEAR` for floating point; `EXPECT_THAT(opt,
       Optional(Eq(x)))` for optionals.
-- [ ] When the exception *message* or *payload* is part of the contract, catch it explicitly
-      and assert on it (`EXPECT_THAT(e.what(), HasSubstr(...))`); otherwise `EXPECT_THROW`.
+- [ ] When the exception *message* or *payload* is part of the contract, assert it with the
+      `ThrowsMessage` / `Throws` matchers (see `gmock-patterns.md`); otherwise `EXPECT_THROW`.
 - [ ] Expected values are literals or named constants derived from the *specification*, never
       computed by re-running the algorithm under test, and never copied from the test's output.
 - [ ] Every assertion that compares two values puts the expected value first (`EXPECT_EQ(expected, actual)`)
@@ -51,7 +53,7 @@ before approving the file. Items are grouped; each is a yes/no check.
 ## Corner cases
 
 - [ ] Each applicable item of `corner-cases.md` for every public method appears as a test or
-      is explicitly listed as not applicable in the plan.
+      is tagged `n/a: <reason>` in the plan.
 - [ ] Each error path has a test that proves the error *and* a test that proves the object is
       still usable / unchanged afterwards (strong exception guarantee) when that is the contract.
 
@@ -68,18 +70,27 @@ before approving the file. Items are grouped; each is a yes/no check.
 - [ ] Mocks are not given logic. If a fake with state is needed, write an explicit `Fake*`
       class in `test/utils/` and say so in the report.
 
-## Determinism and isolation
+## Determinism, isolation, and speed
 
 - [ ] No `sleep`, no `std::chrono::system_clock::now()`, no random without a seeded injected
       generator, no real files/sockets/env vars. Time and randomness come through interfaces.
-- [ ] No static/global mutable state touched; no singletons. If the class requires one,
-      report as `untestable` with the reason.
-- [ ] Each test constructs its own SUT (through the fixture). Tests do not share objects.
+- [ ] No static/global mutable state touched; no singletons. If the class itself reaches for
+      one, or for the wall clock, file system, or network, report it as `untestable` with
+      the reason.
+- [ ] Each test constructs its own SUT (through the fixture). Tests share no objects: no
+      `SetUpTestSuite` state, no mutable `static` fixture members.
 - [ ] Tests pass when run alone (`--gtest_filter=Suite.Name`), shuffled
       (`--gtest_shuffle`), and repeated (`--gtest_repeat=3`).
+- [ ] Every test finishes within a few milliseconds (gtest prints each test's time).
+      Timeouts, retries, and delays are exercised by advancing an injected fake clock.
 
-## Readability
+## Clarity (DAMP over DRY)
 
+- [ ] The test reads top to bottom without opening a helper: every value the assertion
+      depends on appears in the test body, passed explicitly to its builder
+      (`MakeItem(kAppleId, 2)`) rather than left to a helper's default argument.
+- [ ] Helpers remove mechanical boilerplate only (construction, wiring, reaching a state).
+      The rule under test stays in the test body, even when that repeats a line across tests.
 - [ ] Test data is minimal: the smallest input that exercises the behaviour.
 - [ ] Magic numbers that carry meaning are named (`constexpr int kCapacity = 3;`).
 - [ ] Helper builders live in the fixture or an anonymous namespace at the top of the file,

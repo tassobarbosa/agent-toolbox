@@ -31,8 +31,8 @@ Rules:
   `ref(&)`, `Calltype(...)`.
 - Types containing commas (`std::map<K, V>`, `std::pair<A, B>`) must be wrapped in extra
   parentheses: `MOCK_METHOD((std::pair<int, int>), GetRange, (), (const, override));`
-- Add a virtual destructor to the interface if it lacks one — report this as a production
-  code issue; do not change `src/`.
+- An interface without a virtual destructor is a production-code issue: report it and
+  leave `src/` unchanged.
 
 ## Injecting into the SUT
 
@@ -77,8 +77,8 @@ declaration order and destroyed in reverse, so the SUT dies before the mock.
   answer, the test does not care whether the call happens. Put common ones in `SetUp`.
 - `EXPECT_CALL(mock, Write(ItemWithId(kItemId))).WillOnce(Return(true));` — this call is the
   behaviour being verified.
-- Always arrange `EXPECT_CALL` **before** the act. An `EXPECT_CALL` after the call is
-  silently never checked.
+- Always arrange `EXPECT_CALL` **before** the act. Setting an expectation after the mock
+  has been called is undefined behaviour in gMock.
 - An `EXPECT_CALL` without `.Times` and with `WillOnce` implies `Times(1)`; with
   `WillRepeatedly` implies `Times(AtLeast(0))`... write `.Times(...)` explicitly when the
   count is the point.
@@ -97,7 +97,8 @@ declaration order and destroyed in reverse, so the SUT dies before the mock.
 | pointers | `IsNull()`, `NotNull()`, `Pointee(Eq(x))` |
 | floating point | `DoubleEq(x)`, `DoubleNear(x, eps)`, `FloatEq(x)` |
 | variant | `VariantWith<T>(matcher)` |
-| exceptions (gtest ≥ 1.13) | `EXPECT_THAT([&]{ sut_.Foo(); }, Throws<std::out_of_range>(Property(&std::exception::what, HasSubstr("x"))))` |
+| exception message | `EXPECT_THAT([&] { sut_.Foo(); }, ThrowsMessage<std::out_of_range>(HasSubstr("x")))` |
+| exception payload | `EXPECT_THAT([&] { sut_.Foo(); }, Throws<MyError>(Property(&MyError::Code, Eq(42))))` |
 
 Custom matcher for repeated struct checks:
 

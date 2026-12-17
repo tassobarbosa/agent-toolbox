@@ -28,6 +28,8 @@ If the project already has a different layout (e.g. `tests/unit/`), follow the p
 - A second fixture for a distinct precondition family is allowed and named
   `<ClassName><State>Test`, e.g. `InventoryWhenFullTest`. Use this when more than ~3 tests
   share a non-trivial arrange.
+- Death tests: `<ClassName>DeathTest`, an alias of the fixture
+  (`using InventoryDeathTest = InventoryTest;`). GoogleTest runs `*DeathTest` suites first.
 
 ## Test names
 
