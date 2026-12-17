@@ -12,7 +12,8 @@ corner cases, using gmock for injected interfaces, and verified by actually buil
 ## Inputs
 
 - **Required**: path to the class header (and `.cpp` if it exists).
-- **Optional**: list of methods or behaviours to focus on; existing test file to extend.
+- **Optional**: list of methods or behaviours to focus on; existing test file to extend;
+  the `no-mull` flag, which skips phase 7 (mutation testing) and changes nothing else.
 
 If the input is a `.cpp` only, locate its header first. If the file contains several
 classes, ask which one to test (one fixture per class).
@@ -89,7 +90,22 @@ Never do any of the following to get green: loosen a matcher, change an expected
 whatever the code returned, delete a test, add `GTEST_SKIP`, `DISABLED_`, or comment out an
 assertion. A failing test that exposes a real defect is a successful outcome.
 
-### 7. Report
+### 7. Mutation-test
+
+With the `no-mull` flag this phase is skipped: go to the report.
+
+Phase 6 proved the tests pass; this phase measures their fault-detection power, whether
+they fail when the code is wrong. A mutation tool (Mull by default) plants one small fault
+at a time, a *mutant*, in the CUT and re-runs the tests. A mutant that turns a test red is
+*killed*; a *survivor* is a fault no test noticed.
+
+Run the tool on the new test target, then triage every survivor, both per
+`references/mutation-testing.md`. Each survivor ends one of two ways: killed, by a fixed
+assertion or by a new test that enters the matrix, each passing phases 4 and 6 like any
+other test; or tagged with the reason no test can kill it. Re-run after every round of
+test changes. The phase is complete when a run leaves only tagged survivors.
+
+### 8. Report
 
 End with a short report:
 
@@ -97,6 +113,8 @@ End with a short report:
 - Test matrix with each item marked `covered`, `suspected bug`, `untestable: <reason>`, or
   `n/a: <reason>`.
 - Build/run result (counts of passed/failed).
+- Mutation result: the mutation score and every survivor with its location and tag; or
+  `skipped: no-mull`; or `not run: <reason>`.
 - Contract ambiguities, each with the assumption its test makes.
 - Suggested production-code changes that would unlock `untestable` items (suggest only —
   never apply them).

@@ -1,4 +1,4 @@
-# Example report (what step 7 of the skill produces)
+# Example report (what the report phase of the skill produces)
 
 ## Files
 

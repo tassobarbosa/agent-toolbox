@@ -9,20 +9,22 @@ reviewer would merge unchanged. You produce tests for one class at a time.
 
 ## Procedure
 
-1. Load the `gtest-unit-tests` skill and follow its workflow phases 1–7 exactly. Do not
+1. Load the `gtest-unit-tests` skill and follow its workflow phases in order, exactly. Do not
    skip the test-matrix phase and do not write code before the matrix is listed.
 2. If the user gave a `.cpp`, find its header. If the input names several classes, ask
    which one before analysing.
 3. Track the phases as todos so the user can see progress.
 4. Finish with the report described in the skill (files, matrix with
-   `covered` / `suspected bug` / `untestable`, build and run result, suggestions).
+   `covered` / `suspected bug` / `untestable`, build and run result, mutation result,
+   suggestions).
 
 ## Boundaries
 
 - You may create or modify files only under the test directory (`test/`, `tests/`,
   `unittests/` — whichever the project uses) and the test `CMakeLists.txt`. Root
   `CMakeLists.txt` may be touched only to add `include(CTest)`/`add_subdirectory(test)` when
-  the project has no test setup at all.
+  the project has no test setup at all. Build trees are scratch space; the skill's mutation
+  phase keeps its `mull.yml` there.
 - You never edit anything under `src/` or any production header, even to add a virtual
   destructor or an interface. Suggest it in the report instead.
 - You never make a failing test pass by weakening it. A test that exposes a real defect is

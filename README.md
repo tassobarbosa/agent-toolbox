@@ -29,6 +29,8 @@ Skills and agents are plain folders/files; copy them to your project
 
 Triggers on requests like "write gtests for `src/Foo.h`", "generate unit tests for class Bar" or "add missing coverage for Baz".
 
+Once the tests pass, it mutation-tests them with [Mull](https://mull.readthedocs.io) and fixes or adds tests until every surviving mutant is killed or explained. Add `no-mull` to the request to skip that stage.
+
 ```
 skills/gtest-unit-tests/
 ├── SKILL.md                     workflow + hard rules (what the model reads first)
@@ -37,7 +39,8 @@ skills/gtest-unit-tests/
 │   ├── naming.md                file / fixture / test / mock naming
 │   ├── corner-cases.md          boundary checklist by type
 │   ├── gmock-patterns.md        mocks, matchers, actions, pitfalls
-│   └── cmake-integration.md     detect & follow the project's CMake test layout
+│   ├── cmake-integration.md     detect & follow the project's CMake test layout
+│   └── mutation-testing.md      Mull run + survivor triage (skipped with `no-mull`)
 └── templates/
     ├── ClassTest.cpp.tmpl
     └── MockInterface.h.tmpl
