@@ -12,18 +12,17 @@ behaviour per row; the audit measures the tests against the rows.
 3. **Enforcement**: argument checks, assertions, and errors raised by the implementation.
 4. **The remaining implementation**: what the code evidently intends.
 
-Each row records the highest source that states it: `documented` (1 or 2), `enforced` (3),
-or `inferred` (4).
+Each row rests on the highest source that states it: `documented` (1 or 2), `enforced` (3),
+or `inferred` (4). The level is not a column of the map: it sets the confidence of the
+findings measured against the row (`report.md`).
 
 - Two sources disagree: the higher one is the contract, and the disagreement is a
   `suspected-bug` finding on the `CUT` axis.
 - No source handles an input the signature admits (an absent value the code would
-  dereference, a size nothing limits): the row's status is `unspecified` and the silence
-  is a `contract-gap` finding.
-- The sources leave a behaviour open to two readings: the rows keep their source, and the
-  ambiguity is a `contract-gap` finding.
-
-A `contract-gap` finding states the question; the answer is the owner's.
+  dereference, a size nothing limits): the row words its outcome as `unspecified`, and the
+  silence is a `contract-gap` finding.
+- The sources leave a behaviour open to two readings: the row words the reading the
+  implementation takes, and the ambiguity is a `contract-gap` finding.
 
 ## Rows
 
@@ -62,15 +61,3 @@ An entry that applies yields a row, unless a row already states that behaviour.
 | Time | zero and negative durations; just before a deadline, at it, just after |
 | Lifecycle | every valid transition; every invalid transition; use after close |
 | Concurrency | what the class documents as thread-safe, and nothing more |
-
-## Row status
-
-Set in phase 5, once the findings are rated:
-
-| Status | Meaning |
-|---|---|
-| `covered` | at least one test on the row carries no `critical` or `major` finding |
-| `weak` | tested, but every test on the row carries a `critical` or `major` finding |
-| `missing` | no test |
-| `unspecified` | the contract is silent: see the row's `contract-gap` finding |
-| `untestable` | the public API gives no way to drive or observe it: see the row's `CUT` finding |

@@ -3,10 +3,7 @@
 | Field | Value |
 |---|---|
 | Test file | `test/RateLimiterTest.cpp` |
-| Class under test | `ratelimit::RateLimiter` |
-| CUT sources | `src/RateLimiter.h`, `src/RateLimiter.cpp` |
 | Framework | GoogleTest with GoogleMock |
-| Method | static: nothing was built or run |
 | Tests audited | 10 |
 | Verdict | unreliable |
 | Findings | 5 critical, 18 major, 3 minor, 1 info |
@@ -17,41 +14,42 @@ Run in declaration order on a fast machine, the tests show that one token can be
 from a full bucket, that two takes leave three of five, and that 250 ms on a 100 ms
 interval adds two tokens. They can be trusted for nothing else: five of the ten tests pass
 whether or not the behaviour they name works, or pin behaviour the documentation forbids,
-and no row of the contract map is `covered` (9 `weak`, 17 `missing`). Fix `BENT-02` first,
-because it keeps the suspected production bug `CUT-01` green; then give every test its own
-limiter on a `MockClock` (`ISOLATION-01`, `FLAKY-01`), which the other repairs build on.
+and no row of the contract map has a sound test (9 have flawed ones, 17 have none). Fix
+`BENT-02` first, because it keeps the suspected production bug `CUT-01` green; then give
+every test its own limiter on a `MockClock` (`ISOLATION-01`, `FLAKY-01`), which the other
+repairs build on.
 
 ## Findings
 
-| ID | Severity | Confidence | Axis | Smell | Test | Location | Finding |
-|---|---|---|---|---|---|---|---|
-| VACUOUS-01 | critical | high | VACUOUS | rotten-green | `RateLimiterTest.TryAcquireWhenEmptyReturnsFalse` | `test/RateLimiterTest.cpp:51` | The only assertion on "empty bucket returns false" sits in a loop bounded by `Available()`, which is 0 exactly when the bucket is empty, so it never runs. |
-| VACUOUS-02 | critical | high | VACUOUS | no-assertion | `RateLimiterTest.ResetWorks` | `test/RateLimiterTest.cpp:91` | The only test of `Reset` calls it and asserts nothing, so "refills to capacity" is unchecked. |
-| VACUOUS-03 | critical | high | VACUOUS | swallowed-failure | `RateLimiterTest.ConstructWithZeroCapacityThrowsInvalidArgument` | `test/RateLimiterTest.cpp:96` | The rejection of capacity 0 is written as try/catch with nothing after the constructor call, so the test passes when nothing is thrown. |
-| BENT-02 | critical | high | BENT | pins-violation | `RateLimiterTest.TryAcquireMoreThanCapacityReturnsFalse` | `test/RateLimiterTest.cpp:88` | The test expects `false` for `tokens > capacity`, which is what the implementation does, where the documentation says `std::invalid_argument` is thrown. |
-| DOUBLE-01 | critical | high | DOUBLE | tests-the-double | `RateLimiterTest.ConstructReadsClock` | `test/RateLimiterTest.cpp:81` | The test of the constructor's clock reading asserts the value it stubbed on the mock and never examines the limiter. |
-| ORACLE-01 | major | high | ORACLE | recomputed-oracle | `RateLimiterTest.AvailableAfterElapsedTimeAddsOneTokenPerInterval` | `test/RateLimiterTest.cpp:71` | The expected token count is recomputed in the test with the CUT's own refill formula instead of being stated. |
-| ASSERT-01 | major | high | ASSERT | unchecked-outcome | `RateLimiterTest.Test1`, `RateLimiterTest.TryAcquireSingleTokenSucceeds` | `test/RateLimiterTest.cpp:37` | Both single-token tests check the returned `true` and never that a token was taken. |
-| BENT-01 | major | high | BENT | weakened-check | `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo` | `test/RateLimiterTest.cpp:59` | The exact check for two gained tokens is commented out as failing on the build server and replaced by "at least one". |
-| FLAKY-01 | major | high | FLAKY | real-clock | `RateLimiterTest.AvailableAfterAcquiringReturnsRemainingTokens`, `RateLimiterTest.TryAcquireWhenEmptyReturnsFalse`, `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo` | `test/RateLimiterTest.cpp:26` | The fixture hands the shared limiter a `SystemClock`, so the token counts three tests assert depend on how fast the suite runs. |
-| FLAKY-02 | major | high | FLAKY | sleepy-test | `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo` | `test/RateLimiterTest.cpp:57` | The test sleeps 250 ms of real time to let two intervals pass, and whether two or three have passed depends on 50 ms of scheduling slack. |
-| ISOLATION-01 | major | high | ISOLATION | shared-mutable-state | `RateLimiterTest.Test1`, `RateLimiterTest.TryAcquireSingleTokenSucceeds`, `RateLimiterTest.AvailableAfterAcquiringReturnsRemainingTokens`, `RateLimiterTest.TryAcquireWhenEmptyReturnsFalse`, `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo`, `RateLimiterTest.ResetWorks` | `test/RateLimiterTest.cpp:26` | Six tests act on one `RateLimiter` built once in `SetUpTestSuite`, so each starts with the tokens the previous ones left. |
-| ISOLATION-02 | major | high | ISOLATION | order-dependent | `RateLimiterTest.AvailableAfterAcquiringReturnsRemainingTokens`, `RateLimiterTest.TryAcquireWhenEmptyReturnsFalse`, `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo` | `test/RateLimiterTest.cpp:45` | Three tests assert bucket levels they never arranged: the values presume the calls made by the tests declared above them. |
-| NEGATIVE-01 | major | high | NEGATIVE | missing-rejection | - | `src/RateLimiter.h:14` | No test sends the constructor a `refillInterval` of zero or less (B05). |
-| NEGATIVE-02 | major | high | NEGATIVE | missing-rejection | - | `src/RateLimiter.h:19` | No test sends `TryAcquire` a token count below 1 (B12). |
-| COVERAGE-01 | major | high | COVERAGE | untested-partition | - | `src/RateLimiter.h:14` | No test reads a freshly constructed limiter to check that it starts full (B01). |
-| COVERAGE-02 | major | high | COVERAGE | untested-boundary | - | `src/RateLimiter.h:14` | The last accepted constructor values, capacity 1 and `refillInterval` 1 ms, have no test (B02, B04). |
-| COVERAGE-03 | major | high | COVERAGE | untested-partition | - | `src/RateLimiter.h:19` | Taking several tokens, fewer than are available, appears only as arrange with the result dropped (B08). |
-| COVERAGE-04 | major | high | COVERAGE | untested-boundary | - | `src/RateLimiter.h:19` | Taking exactly what is available, from a full and from a partly drained bucket, has no test (B09, B10). |
-| COVERAGE-05 | major | high | COVERAGE | untested-state | - | `src/RateLimiter.h:19` | No test acquires a token gained by elapsed time, reads the state after a rejected call, or acquires across a partial interval (B15, B16, B17). |
-| COVERAGE-06 | major | high | COVERAGE | untested-boundary | - | `src/RateLimiter.h:23` | The refill limits of `Available` have no test: one millisecond short of an interval, exactly one interval, the cap at capacity, the `int` extremes (B20, B21, B22, B23). |
-| COVERAGE-07 | major | high | COVERAGE | untested-state | - | `src/RateLimiter.h:26` | `Reset` on a full bucket or twice, and the refill timeline after `Reset`, have no test (B25, B26). |
-| CUT-01 | major | high | CUT | suspected-bug | - | `src/RateLimiter.cpp:24` | `TryAcquire` checks only `tokens < 1`, so `tokens > capacity` returns `false` where the header documents `std::invalid_argument`. |
-| CUT-02 | major | medium | CUT | suspected-bug | - | `src/RateLimiter.cpp:29` | The refill arithmetic is done in `int` and can overflow or truncate, where the header promises a result that never exceeds capacity. |
-| DUPLICATE-01 | minor | high | DUPLICATE | duplicate-test | `RateLimiterTest.Test1`, `RateLimiterTest.TryAcquireSingleTokenSucceeds` | `test/RateLimiterTest.cpp:41` | Both tests take one token from the shared limiter and expect `true`; the default argument makes the two calls the same input. |
-| DUPLICATE-02 | minor | high | DUPLICATE | same-partition | `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo`, `RateLimiterTest.AvailableAfterElapsedTimeAddsOneTokenPerInterval` | `test/RateLimiterTest.cpp:57` | Both refill tests use 250 ms on a 100 ms interval below capacity, and neither sits on a refill boundary. |
-| MAINTAIN-01 | minor | high | MAINTAIN | unclear-name | `RateLimiterTest.Test1`, `RateLimiterTest.ResetWorks` | `test/RateLimiterTest.cpp:36` | Two test names state neither the condition nor the expected outcome. |
-| CUT-03 | info | high | CUT | contract-gap | - | `src/RateLimiter.h:21` | The header does not say from which instant refill intervals are counted, nor whether a partial interval survives `TryAcquire`, `Reset`, or a full bucket. |
+| ID | Severity | Confidence | Smell | Test | Finding |
+|---|---|---|---|---|---|
+| VACUOUS-01 | critical | high | rotten-green | `RateLimiterTest.TryAcquireWhenEmptyReturnsFalse` | The only assertion on "empty bucket returns false" sits in a loop bounded by `Available()`, which is 0 exactly when the bucket is empty, so it never runs. |
+| VACUOUS-02 | critical | high | no-assertion | `RateLimiterTest.ResetWorks` | The only test of `Reset` calls it and asserts nothing, so "refills to capacity" is unchecked. |
+| VACUOUS-03 | critical | high | swallowed-failure | `RateLimiterTest.ConstructWithZeroCapacityThrowsInvalidArgument` | The rejection of capacity 0 is written as try/catch with nothing after the constructor call, so the test passes when nothing is thrown. |
+| BENT-02 | critical | high | pins-violation | `RateLimiterTest.TryAcquireMoreThanCapacityReturnsFalse` | The test expects `false` for `tokens > capacity`, which is what the implementation does, where the documentation says `std::invalid_argument` is thrown. |
+| DOUBLE-01 | critical | high | tests-the-double | `RateLimiterTest.ConstructReadsClock` | The test of the constructor's clock reading asserts the value it stubbed on the mock and never examines the limiter. |
+| ORACLE-01 | major | high | recomputed-oracle | `RateLimiterTest.AvailableAfterElapsedTimeAddsOneTokenPerInterval` | The expected token count is recomputed in the test with the CUT's own refill formula instead of being stated. |
+| ASSERT-01 | major | high | unchecked-outcome | `RateLimiterTest.Test1`, `RateLimiterTest.TryAcquireSingleTokenSucceeds` | Both single-token tests check the returned `true` and never that a token was taken. |
+| BENT-01 | major | high | weakened-check | `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo` | The exact check for two gained tokens is commented out as failing on the build server and replaced by "at least one". |
+| FLAKY-01 | major | high | real-clock | `RateLimiterTest.AvailableAfterAcquiringReturnsRemainingTokens`, `RateLimiterTest.TryAcquireWhenEmptyReturnsFalse`, `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo` | The fixture hands the shared limiter a `SystemClock`, so the token counts three tests assert depend on how fast the suite runs. |
+| FLAKY-02 | major | high | sleepy-test | `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo` | The test sleeps 250 ms of real time to let two intervals pass, and whether two or three have passed depends on 50 ms of scheduling slack. |
+| ISOLATION-01 | major | high | shared-mutable-state | `RateLimiterTest.Test1`, `RateLimiterTest.TryAcquireSingleTokenSucceeds`, `RateLimiterTest.AvailableAfterAcquiringReturnsRemainingTokens`, `RateLimiterTest.TryAcquireWhenEmptyReturnsFalse`, `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo`, `RateLimiterTest.ResetWorks` | Six tests act on one `RateLimiter` built once in `SetUpTestSuite`, so each starts with the tokens the previous ones left. |
+| ISOLATION-02 | major | high | order-dependent | `RateLimiterTest.AvailableAfterAcquiringReturnsRemainingTokens`, `RateLimiterTest.TryAcquireWhenEmptyReturnsFalse`, `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo` | Three tests assert bucket levels they never arranged: the values presume the calls made by the tests declared above them. |
+| NEGATIVE-01 | major | high | missing-rejection | - | No test sends the constructor a `refillInterval` of zero or less (B05). |
+| NEGATIVE-02 | major | high | missing-rejection | - | No test sends `TryAcquire` a token count below 1 (B12). |
+| COVERAGE-01 | major | high | untested-partition | - | No test reads a freshly constructed limiter to check that it starts full (B01). |
+| COVERAGE-02 | major | high | untested-boundary | - | The last accepted constructor values, capacity 1 and `refillInterval` 1 ms, have no test (B02, B04). |
+| COVERAGE-03 | major | high | untested-partition | - | Taking several tokens, fewer than are available, appears only as arrange with the result dropped (B08). |
+| COVERAGE-04 | major | high | untested-boundary | - | Taking exactly what is available, from a full and from a partly drained bucket, has no test (B09, B10). |
+| COVERAGE-05 | major | high | untested-state | - | No test acquires a token gained by elapsed time, reads the state after a rejected call, or acquires across a partial interval (B15, B16, B17). |
+| COVERAGE-06 | major | high | untested-boundary | - | The refill limits of `Available` have no test: one millisecond short of an interval, exactly one interval, the cap at capacity, the `int` extremes (B20, B21, B22, B23). |
+| COVERAGE-07 | major | high | untested-state | - | `Reset` on a full bucket or twice, and the refill timeline after `Reset`, have no test (B25, B26). |
+| CUT-01 | major | high | suspected-bug | - | `TryAcquire` checks only `tokens < 1`, so `tokens > capacity` returns `false` where the header documents `std::invalid_argument`. |
+| CUT-02 | major | medium | suspected-bug | - | The refill arithmetic is done in `int` and can overflow or truncate, where the header promises a result that never exceeds capacity. |
+| DUPLICATE-01 | minor | high | duplicate-test | `RateLimiterTest.Test1`, `RateLimiterTest.TryAcquireSingleTokenSucceeds` | Both tests take one token from the shared limiter and expect `true`; the default argument makes the two calls the same input. |
+| DUPLICATE-02 | minor | high | same-partition | `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo`, `RateLimiterTest.AvailableAfterElapsedTimeAddsOneTokenPerInterval` | Both refill tests use 250 ms on a 100 ms interval below capacity, and neither sits on a refill boundary. |
+| MAINTAIN-01 | minor | high | unclear-name | `RateLimiterTest.Test1`, `RateLimiterTest.ResetWorks` | Two test names state neither the condition nor the expected outcome. |
+| CUT-03 | info | high | contract-gap | - | The header does not say from which instant refill intervals are counted, nor whether a partial interval survives `TryAcquire`, `Reset`, or a full bucket. |
 
 ## Details
 
@@ -526,34 +524,34 @@ limiter on a `MockClock` (`ISOLATION-01`, `FLAKY-01`), which the other repairs b
 
 ## Contract map
 
-| Row | Member | Kind | Behaviour | Source | Tests | Status | Findings |
-|---|---|---|---|---|---|---|---|
-| B01 | `RateLimiter(clock, capacity, refillInterval)` | happy | capacity of 1 or more and a positive interval: constructs and starts full, `Available()` equals capacity | documented | - | missing | COVERAGE-01 |
-| B02 | `RateLimiter(clock, capacity, refillInterval)` | boundary | capacity 1, the last accepted value: constructs, `Available()` is 1 | documented | - | missing | COVERAGE-02 |
-| B03 | `RateLimiter(clock, capacity, refillInterval)` | negative | capacity 0, the first rejected value: throws `std::invalid_argument` | documented | `RateLimiterTest.ConstructWithZeroCapacityThrowsInvalidArgument` | weak | VACUOUS-03 |
-| B04 | `RateLimiter(clock, capacity, refillInterval)` | boundary | `refillInterval` 1 ms, the last accepted value: constructs, one token gained per millisecond | documented | - | missing | COVERAGE-02 |
-| B05 | `RateLimiter(clock, capacity, refillInterval)` | negative | `refillInterval` 0, the first rejected value: throws `std::invalid_argument` | documented | - | missing | NEGATIVE-01 |
-| B06 | `RateLimiter(clock, capacity, refillInterval)` | state | constructed while the clock reads a time other than zero: intervals are counted from that reading | inferred | `RateLimiterTest.ConstructReadsClock` | weak | DOUBLE-01, CUT-03 |
-| B07 | `TryAcquire(tokens = 1)` | happy | one token (default argument or explicit 1) with at least one available: returns `true`, takes one | documented | `RateLimiterTest.Test1`, `RateLimiterTest.TryAcquireSingleTokenSucceeds` | weak | ASSERT-01, ISOLATION-01, DUPLICATE-01, MAINTAIN-01 |
-| B08 | `TryAcquire(tokens = 1)` | happy | several tokens, fewer than are available: returns `true`, `Available()` drops by that number | documented | - | missing | COVERAGE-03 |
-| B09 | `TryAcquire(tokens = 1)` | boundary | tokens equal to capacity on a full bucket, the last accepted value: returns `true`, `Available()` is 0 | documented | - | missing | COVERAGE-04 |
-| B10 | `TryAcquire(tokens = 1)` | boundary | tokens equal to what is left in a partly drained bucket: returns `true`, `Available()` is 0 | documented | - | missing | COVERAGE-04 |
-| B11 | `TryAcquire(tokens = 1)` | error | fewer than `tokens` available: returns `false`, `Available()` unchanged | documented | `RateLimiterTest.TryAcquireWhenEmptyReturnsFalse` | weak | VACUOUS-01, FLAKY-01, ISOLATION-01, ISOLATION-02 |
-| B12 | `TryAcquire(tokens = 1)` | negative | tokens 0, the first rejected value: throws `std::invalid_argument` | documented | - | missing | NEGATIVE-02 |
-| B13 | `TryAcquire(tokens = 1)` | negative | tokens equal to capacity plus 1, the first rejected value: throws `std::invalid_argument` | documented | `RateLimiterTest.TryAcquireMoreThanCapacityReturnsFalse` | weak | BENT-02, CUT-01 |
-| B14 | `TryAcquire(tokens = 1)` | state | repeated calls accumulate: each call takes from what the previous one left | documented | `RateLimiterTest.AvailableAfterAcquiringReturnsRemainingTokens` | weak | FLAKY-01, ISOLATION-01, ISOLATION-02 |
-| B15 | `TryAcquire(tokens = 1)` | state | empty bucket and one full interval elapsed: the gained token can be taken, returns `true` | documented | - | missing | COVERAGE-05 |
-| B16 | `TryAcquire(tokens = 1)` | state | after a call that throws: `Available()` unchanged | inferred | - | missing | COVERAGE-05 |
-| B17 | `TryAcquire(tokens = 1)` | state | a call during a partial interval: the part already elapsed still counts towards the next token | inferred | - | missing | COVERAGE-05, CUT-03 |
-| B18 | `Available()` | happy | no interval elapsed since tokens were taken: returns capacity minus the tokens taken and takes nothing | documented | `RateLimiterTest.AvailableAfterAcquiringReturnsRemainingTokens` | weak | FLAKY-01, ISOLATION-01, ISOLATION-02 |
-| B19 | `Available()` | happy | k full intervals elapsed, bucket more than k short of capacity: returns the tokens left plus k | documented | `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo`, `RateLimiterTest.AvailableAfterElapsedTimeAddsOneTokenPerInterval` | weak | ORACLE-01, BENT-01, FLAKY-01, FLAKY-02, ISOLATION-01, ISOLATION-02, DUPLICATE-02 |
-| B20 | `Available()` | boundary | 1 ms short of a full interval elapsed: nothing gained | documented | - | missing | COVERAGE-06 |
-| B21 | `Available()` | boundary | exactly one interval elapsed: one token gained | documented | - | missing | COVERAGE-06 |
-| B22 | `Available()` | boundary | the gain reaches or exceeds what is missing, or time passes on a full bucket: returns capacity | documented | - | missing | COVERAGE-06 |
-| B23 | `Available()` | boundary | tokens plus gained intervals beyond the range of `int`: returns capacity | documented | - | missing | COVERAGE-06, CUT-02 |
-| B24 | `Reset()` | happy | after tokens were taken: `Available()` equals capacity | documented | `RateLimiterTest.ResetWorks` | weak | VACUOUS-02, ISOLATION-01, MAINTAIN-01 |
-| B25 | `Reset()` | state | on a full bucket, or called twice: `Available()` still equals capacity | documented | - | missing | COVERAGE-07 |
-| B26 | `Reset()` | state | restarts the refill timeline: a partial interval elapsed before `Reset()` does not count towards the next token | inferred | - | missing | COVERAGE-07, CUT-03 |
+| Row | Member | Kind | Behaviour | Tests | Findings |
+|---|---|---|---|---|---|
+| B01 | `RateLimiter(clock, capacity, refillInterval)` | happy | capacity of 1 or more and a positive interval: constructs and starts full, `Available()` equals capacity | - | COVERAGE-01 |
+| B02 | `RateLimiter(clock, capacity, refillInterval)` | boundary | capacity 1, the last accepted value: constructs, `Available()` is 1 | - | COVERAGE-02 |
+| B03 | `RateLimiter(clock, capacity, refillInterval)` | negative | capacity 0, the first rejected value: throws `std::invalid_argument` | `RateLimiterTest.ConstructWithZeroCapacityThrowsInvalidArgument` | VACUOUS-03 |
+| B04 | `RateLimiter(clock, capacity, refillInterval)` | boundary | `refillInterval` 1 ms, the last accepted value: constructs, one token gained per millisecond | - | COVERAGE-02 |
+| B05 | `RateLimiter(clock, capacity, refillInterval)` | negative | `refillInterval` 0, the first rejected value: throws `std::invalid_argument` | - | NEGATIVE-01 |
+| B06 | `RateLimiter(clock, capacity, refillInterval)` | state | constructed while the clock reads a time other than zero: intervals are counted from that reading | `RateLimiterTest.ConstructReadsClock` | DOUBLE-01, CUT-03 |
+| B07 | `TryAcquire(tokens = 1)` | happy | one token (default argument or explicit 1) with at least one available: returns `true`, takes one | `RateLimiterTest.Test1`, `RateLimiterTest.TryAcquireSingleTokenSucceeds` | ASSERT-01, ISOLATION-01, DUPLICATE-01, MAINTAIN-01 |
+| B08 | `TryAcquire(tokens = 1)` | happy | several tokens, fewer than are available: returns `true`, `Available()` drops by that number | - | COVERAGE-03 |
+| B09 | `TryAcquire(tokens = 1)` | boundary | tokens equal to capacity on a full bucket, the last accepted value: returns `true`, `Available()` is 0 | - | COVERAGE-04 |
+| B10 | `TryAcquire(tokens = 1)` | boundary | tokens equal to what is left in a partly drained bucket: returns `true`, `Available()` is 0 | - | COVERAGE-04 |
+| B11 | `TryAcquire(tokens = 1)` | error | fewer than `tokens` available: returns `false`, `Available()` unchanged | `RateLimiterTest.TryAcquireWhenEmptyReturnsFalse` | VACUOUS-01, FLAKY-01, ISOLATION-01, ISOLATION-02 |
+| B12 | `TryAcquire(tokens = 1)` | negative | tokens 0, the first rejected value: throws `std::invalid_argument` | - | NEGATIVE-02 |
+| B13 | `TryAcquire(tokens = 1)` | negative | tokens equal to capacity plus 1, the first rejected value: throws `std::invalid_argument` | `RateLimiterTest.TryAcquireMoreThanCapacityReturnsFalse` | BENT-02, CUT-01 |
+| B14 | `TryAcquire(tokens = 1)` | state | repeated calls accumulate: each call takes from what the previous one left | `RateLimiterTest.AvailableAfterAcquiringReturnsRemainingTokens` | FLAKY-01, ISOLATION-01, ISOLATION-02 |
+| B15 | `TryAcquire(tokens = 1)` | state | empty bucket and one full interval elapsed: the gained token can be taken, returns `true` | - | COVERAGE-05 |
+| B16 | `TryAcquire(tokens = 1)` | state | after a call that throws: `Available()` unchanged | - | COVERAGE-05 |
+| B17 | `TryAcquire(tokens = 1)` | state | a call during a partial interval: the part already elapsed still counts towards the next token | - | COVERAGE-05, CUT-03 |
+| B18 | `Available()` | happy | no interval elapsed since tokens were taken: returns capacity minus the tokens taken and takes nothing | `RateLimiterTest.AvailableAfterAcquiringReturnsRemainingTokens` | FLAKY-01, ISOLATION-01, ISOLATION-02 |
+| B19 | `Available()` | happy | k full intervals elapsed, bucket more than k short of capacity: returns the tokens left plus k | `RateLimiterTest.AvailableAfterTwoIntervalsReturnsTwo`, `RateLimiterTest.AvailableAfterElapsedTimeAddsOneTokenPerInterval` | ORACLE-01, BENT-01, FLAKY-01, FLAKY-02, ISOLATION-01, ISOLATION-02, DUPLICATE-02 |
+| B20 | `Available()` | boundary | 1 ms short of a full interval elapsed: nothing gained | - | COVERAGE-06 |
+| B21 | `Available()` | boundary | exactly one interval elapsed: one token gained | - | COVERAGE-06 |
+| B22 | `Available()` | boundary | the gain reaches or exceeds what is missing, or time passes on a full bucket: returns capacity | - | COVERAGE-06 |
+| B23 | `Available()` | boundary | tokens plus gained intervals beyond the range of `int`: returns capacity | - | COVERAGE-06, CUT-02 |
+| B24 | `Reset()` | happy | after tokens were taken: `Available()` equals capacity | `RateLimiterTest.ResetWorks` | VACUOUS-02, ISOLATION-01, MAINTAIN-01 |
+| B25 | `Reset()` | state | on a full bucket, or called twice: `Available()` still equals capacity | - | COVERAGE-07 |
+| B26 | `Reset()` | state | restarts the refill timeline: a partial interval elapsed before `Reset()` does not count towards the next token | - | COVERAGE-07, CUT-03 |
 
 ## Unmapped tests
 

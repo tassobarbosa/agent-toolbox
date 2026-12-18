@@ -3,10 +3,7 @@
 | Field | Value |
 |---|---|
 | Test file | `<path from the repository root>` |
-| Class under test | `<qualified class name>` |
-| CUT sources | `<path>`, `<path>` |
 | Framework | <framework> |
-| Method | static: nothing was built or run |
 | Tests audited | <count> |
 | Verdict | <trustworthy / needs work / unreliable> |
 | Findings | <n> critical, <n> major, <n> minor, <n> info |
@@ -17,15 +14,15 @@
 
 ## Findings
 
-| ID | Severity | Confidence | Axis | Smell | Test | Location | Finding |
-|---|---|---|---|---|---|---|---|
-| <AXIS-nn> | <severity> | <confidence> | <AXIS> | <smell> | `<Suite.Test>` | `<path:line>` | <one sentence> |
+| ID | Severity | Confidence | Smell | Test | Finding |
+|---|---|---|---|---|---|
+| <AXIS-nn> | <severity> | <confidence> | <smell> | `<Suite.Test>` | <one sentence> |
 
 ## Details
 
 ### <AXIS-nn>
 
-- **Evidence**: <quoted test code with line numbers>
+- **Evidence**: <path:line, then the quoted code with line numbers>
 - **Contract**: <quoted contract statement with path:line; map rows>
 - **Risk**: <the fault that would pass unnoticed>
 - **Recommendation**: <the change to make>
@@ -50,9 +47,9 @@
 
 ## Contract map
 
-| Row | Member | Kind | Behaviour | Source | Tests | Status | Findings |
-|---|---|---|---|---|---|---|---|
-| B01 | `<member>` | <kind> | <condition: outcome> | <documented / enforced / inferred> | `<Suite.Test>` | <status> | <IDs> |
+| Row | Member | Kind | Behaviour | Tests | Findings |
+|---|---|---|---|---|---|
+| B01 | `<member>` | <kind> | <condition: outcome> | `<Suite.Test>` | <IDs> |
 
 ## Unmapped tests
 

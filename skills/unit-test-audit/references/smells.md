@@ -1,8 +1,7 @@
 # Smell catalogue
 
-Twelve axes, each a question about the test file. Check every smell of every axis against
-every test, the fixture, the helpers, and the doubles. The axis codes and smell names are
-the report's vocabulary: use them verbatim.
+Twelve axes, each a question about the test file. The axis codes and smell names are the
+report's vocabulary: use them verbatim.
 
 Recording a hit:
 
@@ -25,9 +24,9 @@ expected value to its source.
 
 | Smell | Sign | Default |
 |---|---|---|
-| `sut-as-oracle` | the expected value is produced by the CUT, or by production code sharing its implementation: two calls compared with each other, a result compared with part of itself | critical |
+| `sut-as-oracle` | the expected value is produced by the CUT, or by production code sharing its implementation: two calls compared with each other, a result compared with part of itself. Sound where the contract promises that very relation (idempotence, symmetry, equal results for equal input) | critical |
 | `recomputed-oracle` | the test recomputes the expected value with the CUT's own formula, loop, or branching: a second copy of the algorithm, in the test or a helper | major |
-| `round-trip-only` | an inverse pair (encode/decode, save/load) checked only against each other, no literal anchoring either direction | major |
+| `round-trip-only` | an inverse pair (encode/decode, save/load) whose contract fixes the encoded form, checked only against each other, no literal anchoring either direction | major |
 | `copied-output` | an expected literal that only the output could have supplied: no rule of the contract yields it from the inputs (an opaque number, hash, serialised blob, snapshot of unstated origin) | major |
 | `shared-constant` | the expected value is read from the production constant, table, or configuration the CUT reads, where the contract fixes the value itself | minor |
 
@@ -72,11 +71,11 @@ dodge it, or miss it (a miss is a `COVERAGE` or `NEGATIVE` finding).
 |---|---|---|
 | `pins-violation` | the expected value is what the implementation does, where a higher source of the contract says otherwise | critical |
 | `silenced-test` | a disabled, skipped, or commented-out test whose stated reason or comment says it fails, or which the CUT as written would fail | critical |
-| `conditional-pass` | the assertion runs only when the CUT's result already looks right (a guard on the result, an early return on a surprise, a platform or environment switch), so wrong behaviour passes | critical |
+| `conditional-pass` | the assertion runs only when the CUT's result already looks right (a guard on the result, an early return on a surprise, a platform switch around a check the contract makes on every platform), so wrong behaviour passes | critical |
 | `weakened-check` | a check softened just enough to admit the implementation's deviation, or carrying a scar: a commented-out assertion, a TODO or FIXME admitting failure, a tolerance or range beside siblings that check exactly | major |
 | `dodges-defect` | inputs on both sides of the spot where the implementation deviates from the contract, never on it | major |
-| `retry-until-green` | the act or the assertion repeated, polled, or re-run on failure until it passes | major |
-| `test-only-branch` | production code special-cases the test (a test flag, a compile-time test switch, a back door only tests call), so the test exercises a path production never takes | major |
+| `retry-until-green` | the act or the assertion repeated on failure until it passes. Polling for an asynchronous result is a wait, judged under `FLAKY` | major |
+| `test-only-branch` | production code special-cases the test (a test flag, a compile-time test switch, a back door into a state the public API cannot reach), so the test exercises a path production never takes. An injected collaborator is a seam, not a branch | major |
 
 ## FLAKY: flakiness and timing
 
@@ -86,7 +85,7 @@ only the possibility (a suspected race), the finding is `low` and says how to co
 
 | Smell | Sign | Default |
 |---|---|---|
-| `sleepy-test` | a fixed delay or a timed wait standing in for synchronisation | major |
+| `sleepy-test` | a fixed delay standing in for synchronisation: a sleep before the assertion, a timed wait whose expiry is the passing path. A deadline that only bounds the wait for a signalled or polled result is sound | major |
 | `real-clock` | reads the real clock, today's date, or the time zone; asserts on elapsed time | major |
 | `race` | threads, tasks, or timers started and their effect asserted without a deterministic join, latch, or future; data shared between test and worker unsynchronised | major |
 | `unseeded-random` | random input seeded from time or entropy, or with a seed that a failure would not report | major |
@@ -107,7 +106,7 @@ Does each test pass alone, in any order, and beside the others in parallel?
 
 ## DUPLICATE: duplicate and redundant tests
 
-Does each test add a behaviour? In the contract map, duplicates are tests sharing a row.
+Does each test add a behaviour? In the contract map, the candidates are tests sharing a row.
 
 | Smell | Sign | Default |
 |---|---|---|
@@ -119,8 +118,8 @@ Does each test add a behaviour? In the contract map, duplicates are tests sharin
 ## NEGATIVE: negative tests for out-of-contract input
 
 Is every way of breaking the contract tested? The `negative` rows of the map are the list:
-each needs a test that sends the offending input and checks the rejection. `unspecified`
-rows belong to the `CUT` axis.
+each needs a test that sends the offending input and checks the rejection. A row whose
+outcome the contract leaves `unspecified` belongs to the `CUT` axis.
 
 | Smell | Sign | Default |
 |---|---|---|
@@ -130,7 +129,9 @@ rows belong to the `CUT` axis.
 
 ## COVERAGE: gaps against the contract
 
-Is every promised behaviour tested? The `missing` rows of the other kinds are the list.
+Is every promised behaviour tested? The rows of the other kinds that no test aims at are
+the list, except a row whose outcome is `unspecified` or that a `no-seam` finding
+accounts for: those stay on the `CUT` axis.
 
 | Smell | Sign | Default |
 |---|---|---|
@@ -150,7 +151,8 @@ Do the doubles stand in for collaborators, and do nothing more?
 | `mocked-cut` | the CUT itself is mocked, partially mocked, spied on, or subclassed to replace the behaviour under test | critical |
 | `tests-the-double` | the assertion checks what a double was told to do: it would still pass with the CUT removed from the test | critical |
 | `unverified-expectation` | an expectation that cannot fail or is never checked: set after the act, on a double the CUT never receives, with a count that admits zero calls, or lacking the verification step the framework needs | major |
-| `logic-in-double` | a double with branches, state, or computation that re-implements the collaborator: untested code deciding the outcome | major |
+| `logic-in-double` | a double written for these tests whose branches or computation re-implement the collaborator: untested code deciding the outcome. A fake maintained and tested alongside the collaborator is sound | major |
+| `overspecified-interaction` | an expectation on a call the contract leaves open (the count, order, or arguments of an incidental call; a strict double that fails on any unlisted call), so a correct change to the CUT turns the test red | minor |
 | `unrealistic-stub` | a stub answering with values the real collaborator's contract cannot produce | minor |
 | `mocked-value` | a double for a value type or data holder that is cheap to construct for real | minor |
 
@@ -165,8 +167,7 @@ runs is `VACUOUS` or `BENT`, not `logic-in-test`.
 | `eager-test` | several behaviours or several acts in one test | minor |
 | `logic-in-test` | loops, branches, or computation in the test body | minor |
 | `mystery-guest` | the outcome depends on data out of sight: an external file, a distant fixture, a helper's default argument | minor |
-| `magic-number` | an unexplained literal that carries meaning | minor |
-| `assertion-roulette` | many unlabelled assertions, so a failure does not say which behaviour broke | minor |
+| `assertion-roulette` | a failure that does not say which case broke: assertions in a loop or a shared helper with nothing naming the iteration or the caller, a boolean check hiding the values compared | minor |
 | `general-fixture` | set-up builds far more than any one test uses | minor |
 | `tangled-phases` | arrange, act, and assert interleaved; the act not identifiable at a glance | minor |
 | `unguarded-precondition` | a check the later assertions depend on (non-null, has a value, size) lets the test run on when it fails, so the failure crashes or cascades | minor |
