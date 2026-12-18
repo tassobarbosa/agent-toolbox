@@ -1,0 +1,61 @@
+# Unit test audit: `<test file path>`
+
+| Field | Value |
+|---|---|
+| Test file | `<path from the repository root>` |
+| Class under test | `<qualified class name>` |
+| CUT sources | `<path>`, `<path>` |
+| Framework | <framework> |
+| Method | static: nothing was built or run |
+| Tests audited | <count> |
+| Verdict | <trustworthy / needs work / unreliable> |
+| Findings | <n> critical, <n> major, <n> minor, <n> info |
+
+## Summary
+
+<two to four sentences>
+
+## Findings
+
+| ID | Severity | Confidence | Axis | Smell | Test | Location | Finding |
+|---|---|---|---|---|---|---|---|
+| <AXIS-nn> | <severity> | <confidence> | <AXIS> | <smell> | `<Suite.Test>` | `<path:line>` | <one sentence> |
+
+## Details
+
+### <AXIS-nn>
+
+- **Evidence**: <quoted test code with line numbers>
+- **Contract**: <quoted contract statement with path:line; map rows>
+- **Risk**: <the fault that would pass unnoticed>
+- **Recommendation**: <the change to make>
+- **Confirm**: <only below high confidence>
+
+## Axes
+
+| Axis | Result | Findings |
+|---|---|---|
+| ORACLE | <findings / clean / not assessed: reason> | <IDs> |
+| ASSERT | | |
+| VACUOUS | | |
+| BENT | | |
+| FLAKY | | |
+| ISOLATION | | |
+| DUPLICATE | | |
+| NEGATIVE | | |
+| COVERAGE | | |
+| DOUBLE | | |
+| MAINTAIN | | |
+| CUT | | |
+
+## Contract map
+
+| Row | Member | Kind | Behaviour | Source | Tests | Status | Findings |
+|---|---|---|---|---|---|---|---|
+| B01 | `<member>` | <kind> | <condition: outcome> | <documented / enforced / inferred> | `<Suite.Test>` | <status> | <IDs> |
+
+## Unmapped tests
+
+| Test | Location | Reason |
+|---|---|---|
+| `<Suite.Test>` | `<path:line>` | <reason> |
